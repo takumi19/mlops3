@@ -79,7 +79,7 @@ services:
   prefetch:
     profiles: [download]
     image: docker.io/vllm/vllm-openai:v0.33.0
-    entrypoint: ["python", "/prefetch.py"]
+    entrypoint: ["python3", "/prefetch.py"]
     environment:
       HF_HOME: /root/.cache/huggingface
     volumes:
