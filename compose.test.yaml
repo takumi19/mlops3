@@ -1,0 +1,19 @@
+services:
+  agent:
+    image: nimbus-hw3-test-app:1
+    environment:
+      MODEL_MODE: fake
+      MODEL_URL: http://fake:8000
+      TEST_EMBEDDINGS: "0"
+    depends_on:
+      fake:
+        condition: service_started
+    ports: !override
+      - "127.0.0.1:8034:8000"
+  domain:
+    image: nimbus-hw3-test-app:1
+  fake:
+    image: nimbus-hw3-test-app:1
+  jaeger:
+    ports: !override
+      - "127.0.0.1:16694:16686"

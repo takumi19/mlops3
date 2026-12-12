@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+.agents/
+.aws/
+.codex/
+__pycache__/
+.pytest_cache/
+.venv/
+.embedding-cache/

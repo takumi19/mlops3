@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+.DS_Store
+.venv
+.pytest_cache
+.embedding-cache
+.agents
+.aws
+.codex
+reports
+**/__pycache__

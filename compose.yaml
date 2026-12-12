@@ -1,0 +1,96 @@
+name: nimbus-hw3
+x-app: &app
+  image: nimbus-hw3-app:1
+  build:
+    context: .
+    dockerfile: docker/app.Dockerfile
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.io/library/python:3.11.14-slim-bookworm}
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple/}
+  env_file: .env
+  environment: &env
+    DATABASE_URL: postgresql://nimbus:nimbus@db/nimbus
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: docker.io/pgvector/pgvector:0.8.0-pg16
+    environment:
+      POSTGRES_USER: nimbus
+      POSTGRES_PASSWORD: nimbus
+      POSTGRES_DB: nimbus
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nimbus", "-d", "nimbus"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  domain:
+    <<: *app
+    command: ["uvicorn", "nimbus.domain:app", "--host", "0.0.0.0"]
+  agent:
+    <<: *app
+    environment:
+      <<: *env
+      CONFIG: ${CONFIG:-baseline}
+      MODEL_URL: ${MODEL_URL:-http://llm:8000}
+      MODEL_MODE: ${MODEL_MODE:-real}
+      TEST_EMBEDDINGS: ${TEST_EMBEDDINGS:-0}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    command: ["uvicorn", "nimbus.api:app", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${NIMBUS_PORT:-8033}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      domain:
+        condition: service_started
+      jaeger:
+        condition: service_started
+  jaeger:
+    image: docker.io/jaegertracing/all-in-one:1.68.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16693}:16686"
+  llm:
+    profiles: [gpu]
+    image: docker.io/vllm/vllm-openai:v0.33.0
+    gpus: all
+    ipc: host
+    environment:
+      HF_HUB_OFFLINE: "1"
+      HF_HOME: /root/.cache/huggingface
+    command:
+      - --model
+      - Qwen/Qwen2.5-1.5B-Instruct
+      - --revision
+      - 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+      - --max-model-len
+      - "11264"
+      - --gpu-memory-utilization
+      - "0.45"
+      - --max-num-seqs
+      - "8"
+    volumes:
+      - hf_cache:/root/.cache/huggingface:ro
+  prefetch:
+    profiles: [download]
+    image: docker.io/vllm/vllm-openai:v0.33.0
+    entrypoint: ["python", "/prefetch.py"]
+    environment:
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - ./tools/prefetch.py:/prefetch.py:ro
+      - ./config/settings.json:/settings.json:ro
+      - hf_cache:/root/.cache/huggingface
+  fake:
+    <<: *app
+    profiles: [test]
+    depends_on: []
+    command: ["uvicorn", "nimbus.fake:app", "--host", "0.0.0.0"]
+volumes:
+  postgres:
+  hf_cache:

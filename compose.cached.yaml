@@ -1,0 +1,4 @@
+volumes:
+  hf_cache:
+    external: true
+    name: ${HF_CACHE_VOLUME:?Specify the existing weight cache volume}
